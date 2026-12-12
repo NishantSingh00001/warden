@@ -54,3 +54,8 @@ npm start -- .   # same as npx warden .
 ```
 
 Warden audits itself on every release and ships clean.
+
+## Warden Autopilot (opt-in GitHub App)
+
+An optional App layer is in [`autopilot/`](autopilot/README.md). It runs only for installed repositories that add an explicit `.warden-autopilot.json` opt-in. It reuses the five checks above; issue-only cases stay issues, while pull requests require a constrained patch, a separate model review, and a separately isolated test executor. See the Autopilot setup and limitations before deployment.
+
