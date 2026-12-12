@@ -19,7 +19,7 @@ Implemented in `autopilot/src` and `autopilot/api`: GitHub App JWT and scoped in
 
 ## Test
 
-Node's built-in test runner covers HMAC rejection, opt-in config validation, patch-path restrictions, secret-detail omission, issue-only policy, test gate, and the requirement for an isolated executor. Root Warden tests cover the original five checks. Test command and actual results are recorded after running locally.
+Node's built-in test runner covers HMAC rejection, opt-in config validation, patch-path restrictions, secret-detail omission, issue-only policy, test gate, isolated executor configuration, and TLS enforcement. Root Warden tests cover the original five checks. On 2026-12-12, `npm test` passed 28/28 root tests and 8/8 Autopilot tests on Node.js v26.12.1. JavaScript syntax checks also passed.
 
 ## Review
 
@@ -31,9 +31,11 @@ Setup and configuration: [`autopilot/README.md`](../autopilot/README.md). Operat
 
 ## Ship
 
-- Public repository URL: **not published yet**
+- Public source repository: [NishantSingh00001/warden](https://github.com/NishantSingh00001/warden)
+- Autopilot branch: [codex/warden-autopilot](https://github.com/NishantSingh00001/warden/tree/codex/warden-autopilot)
+- Implementation commit: [3302e98](https://github.com/NishantSingh00001/warden/commit/3302e98f2f5a3e49105331ac33d791634c3790ed) (branch awaiting review; not merged)
 - Live deployment / runnable release URL: **not deployed yet**
-- Reproducible setup: local Node.js 22+; run `npm test` in root and `autopilot/`; deployment requires creating a GitHub App and configuring encrypted secrets as documented.
+- Reproducible setup: clone the public repository, check out `codex/warden-autopilot`, use Node.js 22+, then run `npm test` in root and `autopilot/`; deployment requires creating a GitHub App and configuring encrypted secrets as documented.
 
 ## Automate
 
