@@ -5,7 +5,6 @@
   "description": "Opt-in GitHub App that turns Warden findings into tested, reviewed fixes.",
   "engines": { "node": ">=22" },
   "scripts": {
-    "test": "node --test test/*.test.js",
-    "dry-run": "node bin/dry-run.js"
+    "test": "node --test test/*.test.js"
   }
 }
