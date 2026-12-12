@@ -73,12 +73,22 @@ async function processRepository({ github, owner, repo, installationId, ref, env
           : null;
         const gate = safetyGate({ testResult, review });
         if (gate.approved) {
-          await github.createPatchPullRequest({
-            owner, repo, installationId, baseSha: meta.headSha, baseBranch: meta.defaultBranch,
-            filePath: generated.patch.path, content: generated.patch.after,
-            check: finding.check, summary: generated.summary
-          });
-          pullRequestCreated = true;
+          const branchName = 'warden-autopilot/' + finding.check + '-' + meta.headSha.slice(0, 8);
+          const existingPullRequest = await github.findPullRequestByHead(owner, repo, installationId, branchName);
+          if (existingPullRequest) {
+            pullRequestCreated = true;
+          } else {
+            try {
+              await github.createPatchPullRequest({
+                owner, repo, installationId, baseSha: meta.headSha, baseBranch: meta.defaultBranch,
+                filePath: generated.patch.path, content: generated.patch.after,
+                check: finding.check, summary: generated.summary
+              });
+              pullRequestCreated = true;
+            } catch {
+              blockedReason = 'GitHub could not create the remediation pull request.';
+            }
+          }
         } else {
           blockedReason = gate.reason;
         }
