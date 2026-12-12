@@ -1,0 +1,14 @@
+name: Warden Autopilot
+url: https://github.com/NishantSingh00001/warden
+hook_attributes:
+  url: https://YOUR_DEPLOYMENT_HOST/api/webhook
+  active: true
+redirect_url: https://YOUR_DEPLOYMENT_HOST/
+public: false
+default_permissions:
+  contents: write
+  issues: write
+  pull_requests: write
+  metadata: read
+default_events:
+  - push
