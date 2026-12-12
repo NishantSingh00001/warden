@@ -23,7 +23,7 @@ Node's built-in test runner covers HMAC rejection, opt-in config validation, pat
 
 ## Review
 
-Manual safety review found and corrected a mismatch where the first scaffold executed repository tests in the App process despite claiming an isolated executor. The App now fails closed without a separate executor. Automatic PRs require a distinct reviewer provider/model, the finding to disappear on a rerun of the deterministic check, and successful isolated tests. Requests to remote model and executor endpoints require HTTPS, but connected services still receive source content. Other residual concerns: GitHub App installs need Contents write permission to open remediation PRs; host log retention must be configured privately; pattern checks may produce false positives.
+Manual safety review found and corrected a mismatch where the first scaffold executed repository tests in the App process despite claiming an isolated executor. The App now fails closed without a separate executor and deduplicates both findings and remediation PRs. Automatic PRs require a distinct reviewer provider/model, the finding to disappear on a rerun of the deterministic check, and successful isolated tests. Requests to remote model and executor endpoints require HTTPS, but connected services still receive source content. Other residual concerns: GitHub App installs need Contents write permission to open remediation PRs; host log retention must be configured privately; pattern checks may produce false positives.
 
 ## Document
 
