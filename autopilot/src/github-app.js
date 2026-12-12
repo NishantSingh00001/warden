@@ -165,6 +165,12 @@ class GitHubApp {
     });
   }
 
+  async findPullRequestByHead(owner, repo, installationId, branchName) {
+    const head = encodeURIComponent(owner + ':' + branchName);
+    const result = await this.request('/repos/' + encodeURIComponent(owner) + '/' + encodeURIComponent(repo) + '/pulls?state=all&head=' + head + '&per_page=1', { installationId });
+    return result?.[0] || null;
+  }
+
   async createPatchPullRequest({ owner, repo, installationId, baseSha, baseBranch, filePath, content, check, summary }) {
     const base = '/repos/' + encodeURIComponent(owner) + '/' + encodeURIComponent(repo);
     const blob = await this.request(base + '/git/blobs', { installationId, method: 'POST', body: { content, encoding: 'utf-8' } });
