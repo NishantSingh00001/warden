@@ -12,10 +12,10 @@ Keep all behavior limited to the five checks in ../src/checks.
 - Secret findings, database-policy findings, and paid-feature findings are issue-only in v1.
 - Create a pull request only after the test and independent review gates both pass.
 - Never execute repository scripts in the App process. Use the isolated test executor interface.
-- Model adapters are provider-neutral. No API key is required for dry runs.
+- Model adapters are provider-neutral. Provider keys are used only when patch generation is configured.
 
 ## Development
 
-Run the unit suite with npm test from this directory.
-Run a local dry-run with npm run dry-run -- ../fixtures/vulnerable.
+Run the unit suite with npm test from autopilot/.
+Run the original Warden check suite with npm test from the repository root.
 Do not install dependencies for the parent ShopLedger project.
