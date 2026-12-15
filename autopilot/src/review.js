@@ -22,7 +22,8 @@ async function reviewPatch({ finding, patch, provider }) {
         },
         changedFile: patch.path,
         before: patch.before,
-        after: patch.after
+        after: patch.after,
+        additionalChanges: (patch.additionalChanges || []).map(({ path, before, after }) => ({ path, before, after }))
       }),
       maxTokens: 2000
     });

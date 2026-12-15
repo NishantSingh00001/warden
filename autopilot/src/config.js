@@ -13,6 +13,10 @@ function parseRepositoryConfig(files) {
     return { enabledChecks: [], valid: false, source: CONFIG_PATH, error: 'Invalid JSON' };
   }
 
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    return { enabledChecks: [], valid: false, source: CONFIG_PATH, error: 'Configuration must be a JSON object' };
+  }
+
   const keys = Object.keys(parsed || {});
   if (keys.some((key) => !['enabled', 'enabledChecks'].includes(key)) ||
       parsed.enabled !== true ||

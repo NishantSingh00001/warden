@@ -1,0 +1,51 @@
+name: Warden Autopilot verification and release
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Verify Warden and Autopilot
+        run: |
+          npm test
+          npm test --prefix autopilot
+
+  release:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: verify
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Publish runnable source release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(node -p "require('./autopilot/package.json').version")
+          tag="warden-autopilot-v${version}"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "Release $tag already exists. Bump the package version to publish another release."
+            exit 0
+          fi
+          cat > release-notes.md <<'EOF'
+          Warden Autopilot runnable source release.
+
+          Requires Node.js 22 or newer. Extract the source archive, open the
+          `autopilot` directory, and run `npm install` followed by `npm start`.
+          See `autopilot/README.md` for GitHub App, model, test executor and
+          Vercel configuration. A hosted GitHub App requires your own credentials.
+          EOF
+          gh release create "$tag" --target "$GITHUB_SHA" --title "Warden Autopilot v${version}" --notes-file release-notes.md

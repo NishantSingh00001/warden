@@ -19,7 +19,9 @@ function runChecks(files) {
   const config = parseRepositoryConfig(files);
   if (!config.valid) return { findings: [], config, error: config.error };
   const findings = [];
-  for (const check of config.enabledChecks) findings.push(...DETECTORS[check](files));
+  // Match Warden's walker: fixtures and tests may contain intentionally vulnerable code.
+  const sourceFiles = files.filter((file) => !/(^|\/)(__tests__|__mocks__|__fixtures__|fixtures|test|tests|spec)(\/|$)|\.(test|spec)\.[cm]?[jt]sx?$/i.test(file.relPath));
+  for (const check of config.enabledChecks) findings.push(...DETECTORS[check](sourceFiles));
   return { findings, config };
 }
 

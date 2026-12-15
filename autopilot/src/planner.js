@@ -8,7 +8,7 @@ const ISSUE_ONLY = Object.freeze({
 
 function planFinding(finding) {
   const reason = ISSUE_ONLY[finding.check];
-  if (reason) return { action: 'issue', reason, attemptPatch: true };
+  if (reason) return { action: 'issue', reason, attemptPatch: finding.check !== 'secrets-in-frontend-code' };
   if (finding.check === 'unlimited-uploads' || finding.check === 'uncapped-ai-endpoint') {
     return {
       action: 'patch-candidate',

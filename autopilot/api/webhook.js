@@ -7,8 +7,6 @@ const { processRepository } = require('../src/engine');
 async function rawBodyOf(req) {
   if (Buffer.isBuffer(req.rawBody)) return req.rawBody;
   if (typeof req.rawBody === 'string') return Buffer.from(req.rawBody);
-  if (Buffer.isBuffer(req.body)) return req.body;
-  if (typeof req.body === 'string') return Buffer.from(req.body);
   if (typeof req[Symbol.asyncIterator] === 'function') {
     const chunks = [];
     let length = 0;
@@ -19,6 +17,8 @@ async function rawBodyOf(req) {
     }
     return Buffer.concat(chunks);
   }
+  if (Buffer.isBuffer(req.body)) return req.body;
+  if (typeof req.body === 'string') return Buffer.from(req.body);
   return null;
 }
 
@@ -42,6 +42,15 @@ module.exports = async function webhook(req, res) {
   const parts = event.repository.full_name.split('/');
   if (parts.length !== 2 || !parts.every((part) => /^[A-Za-z0-9_.-]+$/.test(part))) return res.status(400).json({ error: 'Invalid repository identity' });
   try {
+    if (process.env.VERCEL === '1') {
+      const { waitUntil } = require('@vercel/functions');
+      const work = processRepository({
+        github: new GitHubApp(), owner: parts[0], repo: parts[1],
+        installationId: event.installation.id, ref: event.ref, env: process.env
+      }).catch(() => console.error('Warden Autopilot background processing failed; the scheduled run will retry.'));
+      waitUntil(work);
+      return res.status(202).json({ status: 'accepted' });
+    }
     const result = await processRepository({
       github: new GitHubApp(), owner: parts[0], repo: parts[1],
       installationId: event.installation.id, ref: event.ref, env: process.env

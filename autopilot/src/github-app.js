@@ -27,6 +27,11 @@ function encodePath(path) {
   return path.split('/').map(encodeURIComponent).join('/');
 }
 
+function branchNameFor(check, baseSha, filePath) {
+  const pathHash = crypto.createHash('sha256').update(filePath).digest('hex').slice(0, 8);
+  return 'warden-autopilot/' + check + '-' + baseSha.slice(0, 8) + '-' + pathHash;
+}
+
 class GitHubApp {
   constructor(env = process.env, fetchImpl = fetch) {
     this.env = env;
@@ -111,26 +116,24 @@ class GitHubApp {
     const entries = (tree.tree || []).filter((entry) =>
       entry.type === 'blob' &&
       !/(^|\/)(node_modules|\.git|\.next|dist|build|out|coverage|\.vercel|\.netlify|vendor|\.turbo|\.cache)(\/|$)/i.test(entry.path) &&
-      !/(^|\/)(__tests__|__mocks__|__fixtures__|fixtures|test|tests|spec)(\/|$)|\.(test|spec)\.[jt]sx?$/i.test(entry.path) &&
-      !/\.(png|jpe?g|gif|svg|ico|webp|woff2?|ttf|eot|pdf|zip|gz|mp4|mp3|wav|mov|lock|map)$/i.test(entry.path)
+      !/(^|\/)(\.env(?:\.[^/]+)?|[^/]+\.(pem|key))$/i.test(entry.path) &&
+      !/\.(png|jpe?g|gif|svg|ico|webp|woff2?|ttf|eot|pdf|zip|gz|mp4|mp3|wav|mov|map)$/i.test(entry.path)
     );
     if (entries.length > MAX_FILES) throw new Error('Repository exceeds the v1 file limit; refusing an incomplete scan.');
     if (entries.some((entry) => entry.size > MAX_FILE_BYTES)) throw new Error('Repository contains a text candidate beyond the GitHub content API size limit; refusing an incomplete scan.');
 
     const files = await mapLimit(entries, 8, async (entry) => {
-      try {
-        const encodedPath = encodePath(entry.path);
-        const item = await this.request(base + '/contents/' + encodedPath + '?ref=' + encodeURIComponent(branchInfo.commit.sha), { installationId });
-        if (!item || item.type !== 'file' || !item.content) return null;
-        const content = Buffer.from(item.content.replace(/\n/g, ''), 'base64').toString('utf8');
-        if (content.includes('\u0000')) return null;
-        return { relPath: entry.path, content, sha: item.sha, size: entry.size };
-      } catch {
-        return null;
+      const encodedPath = encodePath(entry.path);
+      const item = await this.request(base + '/contents/' + encodedPath + '?ref=' + encodeURIComponent(branchInfo.commit.sha), { installationId });
+      if (!item || item.type !== 'file' || item.encoding !== 'base64' || typeof item.content !== 'string') {
+        throw new Error('GitHub could not return a complete text file; refusing an incomplete scan.');
       }
+      const content = Buffer.from(item.content.replace(/\n/g, ''), 'base64').toString('utf8');
+      if (content.includes('\u0000')) throw new Error('Repository contains a binary candidate; refusing an incomplete scan.');
+      return { relPath: entry.path, content, sha: item.sha, size: entry.size };
     });
 
-    const textFiles = files.filter(Boolean);
+    const textFiles = files;
     if (textFiles.reduce((sum, file) => sum + Buffer.byteLength(file.content, 'utf8'), 0) > MAX_REPOSITORY_BYTES) {
       throw new Error('Repository text exceeds the v1 scan limit; refusing an incomplete scan.');
     }
@@ -142,6 +145,7 @@ class GitHubApp {
         ref: branch,
         defaultBranch: info.default_branch,
         headSha: branchInfo.commit.sha,
+        baseTreeSha: branchInfo.commit.commit.tree.sha,
         fileCount: textFiles.length
       }
     };
@@ -171,25 +175,60 @@ class GitHubApp {
     return result?.[0] || null;
   }
 
-  async createPatchPullRequest({ owner, repo, installationId, baseSha, baseBranch, filePath, content, check, summary }) {
+  async createAuditCheckRun(owner, repo, installationId, headSha, decisions) {
+    const safe = (value) => String(value || '').replace(/[\r\n`<>|]/g, ' ').slice(0, 500);
+    const lines = decisions.slice(0, 1000).map((item) => '- **' + safe(item.action) + '** `' + safe(item.check) + '` in `' + safe(item.file) + '`: ' + safe(item.reason));
+    const summary = decisions.length
+      ? decisions.length + ' decision(s) recorded. See details for the action and reason for each Warden finding.'
+      : 'No Warden findings were detected for this opted-in run.';
+    const text = lines.join('\n').slice(0, 60_000);
+    return this.request('/repos/' + encodeURIComponent(owner) + '/' + encodeURIComponent(repo) + '/check-runs', {
+      installationId,
+      method: 'POST',
+      body: {
+        name: 'Warden Autopilot',
+        head_sha: headSha,
+        status: 'completed',
+        conclusion: decisions.length ? 'neutral' : 'success',
+        completed_at: new Date().toISOString(),
+        output: { title: 'Warden Autopilot run', summary, text }
+      }
+    });
+  }
+
+  async createPatchPullRequest({ owner, repo, installationId, baseSha, baseTreeSha, baseBranch, changes, check, summary }) {
+    const name = this.env.WARDEN_COMMIT_NAME;
+    const email = this.env.WARDEN_COMMIT_EMAIL;
+    if (!name || !email) throw new Error('A commit author name and email must be configured.');
     const base = '/repos/' + encodeURIComponent(owner) + '/' + encodeURIComponent(repo);
-    const blob = await this.request(base + '/git/blobs', { installationId, method: 'POST', body: { content, encoding: 'utf-8' } });
+    const blobs = await mapLimit(changes, 4, (change) => this.request(base + '/git/blobs', {
+      installationId, method: 'POST', body: { content: change.after, encoding: 'utf-8' }
+    }));
     const tree = await this.request(base + '/git/trees', {
-      installationId, method: 'POST', body: { base_tree: baseSha, tree: [{ path: filePath, mode: '100644', type: 'blob', sha: blob.sha }] }
+      installationId,
+      method: 'POST',
+      body: {
+        base_tree: baseTreeSha,
+        tree: changes.map((change, index) => ({ path: change.path, mode: '100644', type: 'blob', sha: blobs[index].sha }))
+      }
     });
     const commit = await this.request(base + '/git/commits', {
-      installationId, method: 'POST', body: { message: 'fix: remediate ' + check, tree: tree.sha, parents: [baseSha] }
+      installationId, method: 'POST', body: {
+        message: 'fix: remediate ' + check, tree: tree.sha, parents: [baseSha],
+        author: { name, email }, committer: { name, email }
+      }
     });
-    const branchName = 'warden-autopilot/' + check + '-' + baseSha.slice(0, 8);
+    const filePath = changes.map((change) => change.path.replace(/[\r\n`<>]/g, '_')).join(', ');
+    const branchName = branchNameFor(check, baseSha, changes[0].path);
     await this.request(base + '/git/refs', { installationId, method: 'POST', body: { ref: 'refs/heads/' + branchName, sha: commit.sha } });
     return this.request(base + '/pulls', {
       installationId,
       method: 'POST',
       body: {
-        title: '[Warden] ' + summary.slice(0, 180),
+        title: '[Warden] Remediate ' + check,
         head: branchName,
         base: baseBranch,
-        body: 'Automated remediation for Warden check `' + check + '` in `' + filePath + '`.\n\nTests passed in the configured isolated executor and an independent model review approved this patch. Please inspect the diff before merging.'
+        body: "## Finding\n\nWarden detected `" + check + "` in `" + filePath + "`. This pattern can leave a server resource without an effective limit.\n\n## Changes\n\nThe patch addresses the reported pattern and refreshes the Warden hardening kit. Changed files: `" + filePath + "`.\n\n## Verification\n\nThe deterministic check no longer reports this finding. The configured isolated executor passed the tests and a separate review approved the diff. Please inspect the changes before merging."
       }
     });
   }
@@ -208,4 +247,4 @@ async function mapLimit(items, limit, fn) {
   return output;
 }
 
-module.exports = { GitHubApp, createAppJwt, encodePath, mapLimit };
+module.exports = { GitHubApp, createAppJwt, encodePath, mapLimit, branchNameFor };
