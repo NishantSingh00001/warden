@@ -29,10 +29,9 @@ Codex reviewed the implementation and found a Git tree SHA error, missing test f
 ## Ship
 
 - [Public repository](https://github.com/NishantSingh00001/warden)
-- [Implementation branch](https://github.com/NishantSingh00001/warden/tree/codex/warden-autopilot)
-- [Implementation PR](https://github.com/NishantSingh00001/warden/pull/1)
-- [Releases](https://github.com/NishantSingh00001/warden/releases) provide source archives when the verification and release workflow publishes a version.
-- The runnable source requires Node.js 22 or newer. Follow the local setup in the README. No hosted GitHub App URL has been verified.
+- [Implementation PR](https://github.com/NishantSingh00001/warden/pull/1) was merged into `main` on 15 December 2026.
+- [Warden Autopilot v0.1.0](https://github.com/NishantSingh00001/warden/releases/tag/warden-autopilot-v0.1.0) is the published runnable source release. Download its source archive and follow the setup in the README.
+- [Release workflow](https://github.com/NishantSingh00001/warden/actions/runs/49574602303) completed successfully. The runnable source requires Node.js 22 or newer. No hosted GitHub App URL has been verified.
 
 ## Automate
 
